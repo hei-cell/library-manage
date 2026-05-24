@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.book.mapper.SysUserMapper">
+
+    <select id="selectByUsername" resultType="com.book.entity.SysUser">
+        select * from sys_user where username = #{username}
+    </select>
+
+    <insert id="insertUser">
+        insert into sys_user(username,password,real_name,phone,status,role)
+        values(#{username},#{password},#{realName},#{phone},#{status},#{role})
+    </insert>
+
+</mapper>
+

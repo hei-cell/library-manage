@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>图书借阅管理系统</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="common-auth.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f4f7f6; margin: 0; padding: 20px; }
+        .container { max-width: 900px; margin: 0 auto; background: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h2 { color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 10px; }
+        .form-group { margin-bottom: 20px; display: flex; gap: 15px; align-items: center; flex-wrap: wrap; }
+        label { font-weight: bold; min-width: 80px; }
+        input { padding: 10px; border: 1px solid #ddd; border-radius: 4px; flex: 1; font-size: 14px; }
+        button { background-color: #3498db; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; }
+        button:hover { background-color: #2980b9; }
+        table { width: 100%; border-collapse: collapse; margin-top: 25px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
+        th { background-color: #f8f9fa; }
+        .status-badge { padding: 4px 8px; border-radius: 12px; font-size: 12px; background-color: #ffeaa7; color: #d63031; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2>📖 读者借书登记与历史查询</h2>
+    <div class="form-group">
+        <label>读者用户ID:</label>
+        <input type="number" id="userId" placeholder="用户ID" value="1">
+        <label>图书ID:</label>
+        <input type="number" id="bookId" placeholder="图书ID">
+        <button onclick="submitBorrow()">确认借出</button>
+    </div>
+    <div class="form-group">
+        <label>查询用户ID:</label>
+        <input type="number" id="queryUserId" placeholder="输入用户ID" value="1">
+        <button onclick="loadBorrowList()">查询历史记录</button>
+    </div>
+    <h2>📋 我的借阅账本</h2>
+    <table><thead><tr><th>记录编号</th><th>读者ID</th><th>图书ID</th><th>书名</th><th>借出时间</th><th>应还截止时间</th><th>当前状态</th></tr></thead>
+        <tbody id="borrowTableBody"><tr><td colspan="7" style="text-align:center">请输入用户ID并点击查询</td></tr></tbody>
+    </table>
+</div>
+
+<script>
+    function getUserId() { return document.getElementById('userId').value; }
+    function getQueryUserId() { return document.getElementById('queryUserId').value; }
+
+    async function submitBorrow() {
+        const userId = getUserId();
+        const bookId = document.getElementById('bookId').value;
+        if(!userId || !bookId) { alert('请填写完整'); return; }
+        try {
+            const res = await fetch(`/api/borrow-sys/borrow?userId=${userId}&bookId=${bookId}`, { method: 'POST' });
+            const msg = await res.text();
+            alert(msg);
+            document.getElementById('queryUserId').value = userId;
+            loadBorrowList();
+        } catch(err) { alert('借书失败：' + err.message); }
+    }
+
+    async function loadBorrowList() {
+        const userId = getQueryUserId();
+        if(!userId) { alert('请输入用户ID'); return; }
+        try {
+            const res = await fetch(`/api/borrow-sys/borrow-list?userId=${userId}`);
+            const data = await res.json();
+            const tbody = document.getElementById('borrowTableBody');
+            if(!data || data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7">暂无借书记录</td></tr>';
+                return;
+            }
+            let html = '';
+            for(const item of data) {
+                // 获取书名
+                let bookName = item.bookId;
+                try {
+                    const bookRes = await fetch(`/api/book/listAll`);
+                    const books = await bookRes.json();
+                    const book = books.find(b => b.id === item.bookId);
+                    if(book) bookName = book.title;
+                } catch(e) {}
+                html += `<tr>
+                    <td>${item.id}</td>
+                    <td>${item.userId}</td>
+                    <td>${item.bookId}</td>
+                    <td>${bookName}</td>
+                    <td>${item.borrowTime ? new Date(item.borrowTime).toLocaleString() : '-'}</td>
+                    <td>${item.dueTime ? new Date(item.dueTime).toLocaleDateString() : '-'}</td>
+                    <td><span class="status-badge">${item.status}</span></td>
+                </tr>`;
+            }
+            tbody.innerHTML = html;
+        } catch(err) { alert('查询失败：' + err.message); }
+    }
+
+    window.onload = () => { if(getQueryUserId()) loadBorrowList(); };
+</script>
+</body>
+</html>

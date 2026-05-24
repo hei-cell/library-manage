@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>图书检索</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="common-auth.js"></script>
+    <style>
+        body { font-family: Arial; padding: 20px; }
+        input, button { padding: 8px; margin: 5px; }
+        .book { border: 1px solid #ccc; margin: 10px 0; padding: 10px; border-radius: 5px; }
+        .history { margin: 10px 0; }
+        .history span { background: #f0f0f0; padding: 5px 10px; margin-right: 10px; cursor: pointer; border-radius: 15px; display: inline-block; margin-bottom: 5px; }
+    </style>
+</head>
+<body>
+<h1>📚 图书检索</h1>
+<input type="text" id="keyword" placeholder="输入书名或作者">
+<button onclick="search()">搜索</button>
+<button onclick="loadHot()">热门推荐</button>
+
+<div class="history" id="historyDiv"></div>
+
+<div id="result"></div>
+
+<script>
+    // 模拟热门图书数据（直接从数据库已有的书）
+    const mockHotBooks = [
+        { title: "Java编程思想", author: "Bruce Eckel", stock: 3, description: "Java经典教材" },
+        { title: "Effective Java", author: "Joshua Bloch", stock: 2, description: "Java最佳实践" },
+        { title: "深入理解Java虚拟机", author: "周志明", stock: 2, description: "JVM深度解析" },
+        { title: "Spring实战", author: "Craig Walls", stock: 4, description: "Spring框架入门经典" },
+        { title: "MySQL必知必会", author: "Ben Forta", stock: 5, description: "MySQL快速入门" },
+        { title: "三体", author: "刘慈欣", stock: 5, description: "科幻巨作" }
+    ];
+
+    // 页面加载时显示热门推荐和搜索历史
+    window.onload = function() {
+        loadHot();
+        loadHistory();
+    };
+
+    // 搜索
+    async function search() {
+        let kw = document.getElementById('keyword').value;
+        if (!kw) return;
+
+        try {
+            const response = await fetch('/book/search?keyword=' + encodeURIComponent(kw));
+            const data = await response.json();
+            show(data);
+            loadHistory();
+        } catch (err) {
+            console.error('搜索失败:', err);
+            // 如果后端接口失败，使用本地模拟搜索
+            const filtered = mockHotBooks.filter(b =>
+                b.title.includes(kw) || b.author.includes(kw)
+            );
+            show(filtered);
+        }
+    }
+
+    // 热门推荐
+    async function loadHot() {
+        try {
+            const response = await fetch('/book/hot');
+            const data = await response.json();
+            if (data && data.length > 0) {
+                show(data);
+            } else {
+                show(mockHotBooks);
+            }
+        } catch (err) {
+            console.error('加载热门失败，使用模拟数据:', err);
+            show(mockHotBooks);
+        }
+    }
+
+    // 加载搜索历史
+    async function loadHistory() {
+        try {
+            const response = await fetch('/book/history');
+            const data = await response.json();
+            let historyDiv = document.getElementById('historyDiv');
+            if (data && data.length > 0) {
+                let html = '📜 最近搜索: ';
+                for (let h of data) {
+                    html += `<span onclick="searchKeyword('${h.keyword}')">${h.keyword}</span>`;
+                }
+                historyDiv.innerHTML = html;
+            } else {
+                historyDiv.innerHTML = '';
+            }
+        } catch (err) {
+            console.error('加载历史失败:', err);
+            document.getElementById('historyDiv').innerHTML = '';
+        }
+    }
+
+    // 点击历史关键词搜索
+    function searchKeyword(keyword) {
+        document.getElementById('keyword').value = keyword;
+        search();
+    }
+
+    // 显示图书列表
+    function show(books) {
+        let html = '';
+        if (!books || books.length === 0) {
+            html = '<p>暂无数据</p>';
+        } else {
+            for (let b of books) {
+                html += `<div class="book">
+                    <b>${b.title}</b><br>
+                    作者：${b.author || '?'}<br>
+                    简介：${b.description || '无'}<br>
+                    库存：${b.stock || 0}
+                </div>`;
+            }
+        }
+        document.getElementById('result').innerHTML = html;
+    }
+</script>
+</body>
+</html>

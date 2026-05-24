@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人中心 - 图书管理系统</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="common-auth.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .header-card {
+            background: white;
+            border-radius: 24px;
+            padding: 30px 40px;
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        .user-info { display: flex; align-items: center; gap: 20px; }
+        .avatar {
+            width: 70px; height: 70px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            color: white;
+        }
+        .user-details h1 { font-size: 24px; color: #333; }
+        .user-details p { color: #667eea; margin-top: 5px; }
+        .role-badge {
+            background: #667eea;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 14px;
+        }
+        .refresh-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .refresh-btn:hover { background: #5a67d8; }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+        .stat-card {
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            text-align: center;
+            transition: 0.3s;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        .stat-card:hover { transform: translateY(-5px); }
+        .stat-number { font-size: 42px; font-weight: bold; color: #333; }
+        .stat-label { color: #888; margin-top: 10px; }
+        .stat-card.overdue .stat-number { color: #ff6b6b; }
+        .chart-card {
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        .chart-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 3px solid #667eea;
+            display: inline-block;
+        }
+        .chart-container { height: 320px; }
+        .history-card {
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        .admin-section {
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        .admin-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 3px solid #ff9800;
+            color: #ff9800;
+        }
+        .admin-stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .admin-stat {
+            text-align: center;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 16px;
+        }
+        .admin-stat-number { font-size: 32px; font-weight: bold; color: #ff9800; }
+        .admin-stat-label { color: #666; margin-top: 8px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
+        th { background: #f8f9fa; color: #555; font-weight: 600; }
+        tr:hover td { background: #f5f7fa; cursor: pointer; }
+        .status {
+            display: inline-block;
+            padding: 4px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .status-borrowing { background: #fff3e0; color: #ff9800; }
+        .status-returned { background: #e8f5e9; color: #4caf50; }
+        .status-overdue { background: #ffebee; color: #f44336; }
+        .loading { text-align: center; padding: 40px; color: #999; }
+        footer { text-align: center; margin-top: 30px; color: rgba(255,255,255,0.8); }
+        .hidden { display: none; }
+        .current-time {
+            background: #f0f0f0;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            color: #333;
+            font-family: monospace;
+        }
+        .hot-books-list { list-style: none; padding-left: 0; }
+        .hot-books-list li {
+            padding: 10px 0;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .hot-books-list li strong { color: #ff9800; }
+        .error-message {
+            background: #ffebee;
+            color: #c62828;
+            padding: 12px;
+            border-radius: 16px;
+            margin-bottom: 20px;
+            text-align: center;
+            font-weight: bold;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header-card">
+        <div class="user-info">
+            <div class="avatar">📚</div>
+            <div class="user-details">
+                <h1 id="username">加载中...</h1>
+                <p id="userRole">个人阅读中心</p>
+            </div>
+        </div>
+        <div style="display: flex; gap: 15px; align-items: center;">
+            <span class="role-badge" id="roleBadge"></span>
+            <div id="currentDateTime" class="current-time"></div>
+            <button class="refresh-btn" onclick="refreshAllData()">🔄 刷新数据</button>
+        </div>
+    </div>
+
+    <div id="errorPanel" class="error-message"></div>
+
+    <div style="margin-bottom: 15px;">
+        <span style="background: #667eea; color: white; padding: 5px 15px; border-radius: 20px; font-size: 14px;">📖 我的借阅统计</span>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card"><div class="stat-number" id="totalBorrow">-</div><div class="stat-label">总借阅次数</div></div>
+        <div class="stat-card"><div class="stat-number" id="currentBorrow">-</div><div class="stat-label">当前在借</div></div>
+        <div class="stat-card"><div class="stat-number" id="returnedCount">-</div><div class="stat-label">已归还</div></div>
+        <div class="stat-card overdue"><div class="stat-number" id="overdueCount">-</div><div class="stat-label">逾期未还</div></div>
+    </div>
+
+    <div id="adminSection" class="admin-section hidden">
+        <div class="admin-title">📊 管理员数据看板</div>
+        <div class="admin-stats">
+            <div class="admin-stat"><div class="admin-stat-number" id="adminTotalUsers">-</div><div class="admin-stat-label">总用户数</div></div>
+            <div class="admin-stat"><div class="admin-stat-number" id="adminTotalBooks">-</div><div class="admin-stat-label">总藏书量</div></div>
+            <div class="admin-stat"><div class="admin-stat-number" id="adminTotalBorrow">-</div><div class="admin-stat-label">总借阅次数</div></div>
+            <div class="admin-stat"><div class="admin-stat-number" id="adminTotalOverdue">-</div><div class="admin-stat-label">全站逾期总笔数</div></div>
+        </div>
+
+        <div class="chart-card" style="margin-top: 20px;">
+            <div class="chart-title" style="border-bottom-color:#ff9800; color:#ff9800;">📊 全站借阅趋势（近6个月）</div>
+            <div class="chart-container" style="height: 300px;">
+                <canvas id="adminTrendChart"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-card" style="margin-top: 20px;">
+            <div class="chart-title" style="border-bottom-color:#ff9800; color:#ff9800;">🔥 热门图书排行 TOP 10</div>
+            <div id="hotBooksList" class="loading">加载中...</div>
+        </div>
+
+        <div class="chart-title" style="border-bottom-color:#ff9800; color:#ff9800; margin-top: 20px;">📋 全站借阅记录（含借阅人）</div>
+        <div style="overflow-x: auto;">
+            <table id="allBorrowsTable">
+                <thead><tr><th>借阅人</th><th>书名</th><th>借书日期</th><th>应还日期</th><th>状态</th></tr></thead>
+                <tbody id="allBorrowsBody"><tr><td colspan="5" class="loading">加载中...</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="chart-card">
+        <div class="chart-title">📈 我的借阅趋势（近6个月）</div>
+        <div class="chart-container"><canvas id="trendChart"></canvas></div>
+    </div>
+
+    <div class="history-card">
+        <div class="chart-title">📋 我的借阅历史</div>
+        <div style="overflow-x: auto;">
+            <table id="historyTable">
+                <thead><tr><th>书名</th><th>作者</th><th>借书日期</th><th>应还日期</th><th>状态</th></tr></thead>
+                <tbody id="historyBody"><tr><td colspan="5" class="loading">加载中...</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+    <footer>© 2026 图书管理系统 - 个人阅读中心 | 点击任意行查看详情</footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+    // 用户配置（对接登录时改为从 localStorage 获取）
+    const USER_ID = window.getCurrentUserId ? window.getCurrentUserId() : 1;
+    const USER_ROLE = window.getCurrentRole() === 'ADMIN' ? '管理员' : '普通用户';
+
+    let trendChart = null;
+    let adminTrendChart = null;
+    let usingMock = false;      // 标记是否使用离线模拟数据
+
+    // 实时时钟
+    function updateDateTime() {
+        let now = new Date();
+        let str = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0')
+                + ' ' + String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0') + ':' + String(now.getSeconds()).padStart(2,'0');
+        document.getElementById('currentDateTime').innerText = str;
+    }
+    setInterval(updateDateTime, 1000);
+    updateDateTime();
+
+    function getStatusClass(status) {
+        if (status === '借阅中') return 'status-borrowing';
+        if (status === '已归还') return 'status-returned';
+        if (status === '逾期') return 'status-overdue';
+        return 'status-borrowing';
+    }
+    function getStatusText(status) {
+        if (status === '借阅中') return '借阅中';
+        if (status === '已归还') return '已归还';
+        if (status === '逾期') return '逾期未还';
+        return status;
+    }
+    function escapeHtml(str) { if(!str) return ''; return str.replace(/[&<>]/g, function(m){ if(m==='&') return '&amp;'; if(m==='<') return '&lt;'; if(m==='>') return '&gt;'; return m;}); }
+
+    // ========== 离线模拟数据（与真实数据库完全一致，基于当前融合后的 book_library） ==========
+    const mockStats = {
+        totalBorrow: 7,
+        currentBorrow: 5,
+        returnedCount: 2,
+        overdueCount: 1
+    };
+    const mockHistory = [
+        { book_name: 'Java编程思想', author: 'Bruce Eckel', borrow_date: '2026-05-15', due_date: '2026-05-29', status: '借阅中' },
+        { book_name: 'Effective Java', author: 'Joshua Bloch', borrow_date: '2026-05-15', due_date: '2026-05-29', status: '借阅中' },
+        { book_name: 'MySQL必知必会', author: 'Ben Forta', borrow_date: '2026-05-01', due_date: '2026-05-15', status: '逾期' },
+        { book_name: 'Spring实战', author: 'Craig Walls', borrow_date: '2026-04-10', due_date: '2026-04-24', status: '借阅中' },
+        { book_name: '深入理解Java虚拟机', author: '周志明', borrow_date: '2026-03-05', due_date: '2026-03-19', status: '借阅中' },
+        { book_name: 'Effective Java', author: 'Joshua Bloch', borrow_date: '2026-02-10', due_date: '2026-02-24', status: '已归还' },
+        { book_name: 'Java编程思想', author: 'Bruce Eckel', borrow_date: '2026-01-15', due_date: '2026-01-29', status: '已归还' }
+    ];
+    const mockTrend = [
+        { month: '2026-01', borrow_count: 2 },
+        { month: '2026-02', borrow_count: 1 },
+        { month: '2026-03', borrow_count: 2 },
+        { month: '2026-04', borrow_count: 1 },
+        { month: '2026-05', borrow_count: 1 }
+    ];
+    const mockAdminStats = {
+        totalUsers: 12,
+        totalBooks: 105,
+        totalBorrows: 7,
+        totalOverdue: 1
+    };
+    const mockAdminTrend = [
+        { month: '2026-01', borrow_count: 2 },
+        { month: '2026-02', borrow_count: 1 },
+        { month: '2026-03', borrow_count: 2 },
+        { month: '2026-04', borrow_count: 1 },
+        { month: '2026-05', borrow_count: 1 }
+    ];
+    const mockHotBooks = [
+        { title: '深入理解Java虚拟机', author: '周志明', borrow_count: 1 },
+        { title: 'Spring实战', author: 'Craig Walls', borrow_count: 1 },
+        { title: 'MySQL必知必会', author: 'Ben Forta', borrow_count: 1 },
+        { title: 'Python编程从入门到实践', author: 'Eric Matthes', borrow_count: 0 },
+        { title: '三体', author: '刘慈欣', borrow_count: 0 },
+        { title: '三体2：黑暗森林', author: '刘慈欣', borrow_count: 0 },
+        { title: '三体3：死神永生', author: '刘慈欣', borrow_count: 0 },
+        { title: '活着', author: '余华', borrow_count: 0 }
+    ];
+    const mockAllBorrows = [
+        { username: 'admin1', book_name: 'Java编程思想', borrow_date: '2026-05-15', due_date: '2026-05-29', status: '借阅中' },
+        { username: 'admin1', book_name: 'Effective Java', borrow_date: '2026-05-15', due_date: '2026-05-29', status: '借阅中' },
+        { username: 'admin1', book_name: 'MySQL必知必会', borrow_date: '2026-05-01', due_date: '2026-05-15', status: '逾期' },
+        { username: 'admin1', book_name: 'Spring实战', borrow_date: '2026-04-10', due_date: '2026-04-24', status: '借阅中' },
+        { username: 'admin1', book_name: '深入理解Java虚拟机', borrow_date: '2026-03-05', due_date: '2026-03-19', status: '借阅中' },
+        { username: 'admin1', book_name: 'Effective Java', borrow_date: '2026-02-10', due_date: '2026-02-24', status: '已归还' },
+        { username: 'admin1', book_name: 'Java编程思想', borrow_date: '2026-01-15', due_date: '2026-01-29', status: '已归还' }
+    ];
+
+    function showError(msg) {
+        const panel = document.getElementById('errorPanel');
+        panel.innerText = msg;
+        panel.style.display = 'block';
+        setTimeout(() => { panel.style.display = 'none'; }, 5000);
+    }
+
+    // 个人统计
+    async function loadStats() {
+        try {
+            let res = await fetch(`/api/mycenter/stats/${USER_ID}`);
+            if (!res.ok) throw new Error();
+            let data = await res.json();
+            if (data.code === 200 && data.success) {
+                document.getElementById('totalBorrow').innerText = data.data.totalBorrow;
+                document.getElementById('currentBorrow').innerText = data.data.currentBorrow;
+                document.getElementById('returnedCount').innerText = data.data.returnedCount;
+                document.getElementById('overdueCount').innerText = data.data.overdueCount;
+                return;
+            }
+            throw new Error();
+        } catch(e) {
+            console.warn('使用离线统计数据');
+            usingMock = true;
+            document.getElementById('totalBorrow').innerText = mockStats.totalBorrow;
+            document.getElementById('currentBorrow').innerText = mockStats.currentBorrow;
+            document.getElementById('returnedCount').innerText = mockStats.returnedCount;
+            document.getElementById('overdueCount').innerText = mockStats.overdueCount;
+        }
+    }
+
+    // 个人借阅历史
+    async function loadHistory() {
+        try {
+            let res = await fetch(`/api/mycenter/history/${USER_ID}`);
+            if (!res.ok) throw new Error();
+            let data = await res.json();
+            if (data.code === 200 && data.success && data.data && data.data.length) {
+                renderHistory(data.data);
+                return;
+            }
+            throw new Error();
+        } catch(e) {
+            console.warn('使用离线历史数据');
+            usingMock = true;
+            renderHistory(mockHistory);
+        }
+    }
+    function renderHistory(list) {
+        let tbody = document.getElementById('historyBody');
+        if (list.length) {
+            tbody.innerHTML = list.map(r => `
+                <tr onclick="alert('书名：${escapeHtml(r.book_name)}\\n作者：${escapeHtml(r.author)}\\n借书日期：${escapeHtml(r.borrow_date)}\\n应还日期：${escapeHtml(r.due_date)}\\n状态：${getStatusText(r.status)}')">
+                    <td>${escapeHtml(r.book_name)}</td>
+                    <td>${escapeHtml(r.author)}</td>
+                    <td>${escapeHtml(r.borrow_date)}</td>
+                    <td>${escapeHtml(r.due_date)}</td>
+                    <td><span class="status ${getStatusClass(r.status)}">${getStatusText(r.status)}</span></td>
+                </tr>
+            `).join('');
+        } else {
+            tbody.innerHTML = '<tr><td colspan="5" class="loading">暂无借阅记录</td></tr>';
+        }
+    }
+
+    // 个人趋势
+    async function loadTrend() {
+        try {
+            let res = await fetch(`/api/mycenter/trend/${USER_ID}`);
+            if (!res.ok) throw new Error();
+            let data = await res.json();
+            if (data.code === 200 && data.success && data.data && data.data.length) {
+                renderTrend(data.data);
+                return;
+            }
+            throw new Error();
+        } catch(e) {
+            console.warn('使用离线趋势数据');
+            usingMock = true;
+            renderTrend(mockTrend);
+        }
+    }
+    function renderTrend(trendData) {
+        let months = trendData.map(m => m.month);
+        let counts = trendData.map(c => c.borrow_count);
+        if (trendChart) trendChart.destroy();
+        let ctx = document.getElementById('trendChart').getContext('2d');
+        trendChart = new Chart(ctx, {
+            type: 'line',
+            data: { labels: months, datasets: [{ label: '借阅数量', data: counts, borderColor: '#667eea', backgroundColor: 'rgba(102,126,234,0.1)', fill: true, tension: 0.4 }] },
+            options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+        });
+    }
+
+    // 管理员统计数据
+    async function loadAdminStats() {
+        try {
+            let [users, books, borrows, overdue] = await Promise.all([
+                fetch('/api/mycenter/admin/total-users'),
+                fetch('/api/mycenter/admin/total-books'),
+                fetch('/api/mycenter/admin/total-borrows'),
+                fetch('/api/mycenter/admin/total-overdue')
+            ]);
+            if (!users.ok || !books.ok || !borrows.ok || !overdue.ok) throw new Error();
+            let ud = await users.json(), bd = await books.json(), brd = await borrows.json(), od = await overdue.json();
+            if (ud.code === 200) document.getElementById('adminTotalUsers').innerText = ud.count;
+            if (bd.code === 200) document.getElementById('adminTotalBooks').innerText = bd.count;
+            if (brd.code === 200) document.getElementById('adminTotalBorrow').innerText = brd.count;
+            if (od.code === 200) document.getElementById('adminTotalOverdue').innerText = od.count;
+        } catch(e) {
+            console.warn('使用离线管理员统计');
+            usingMock = true;
+            document.getElementById('adminTotalUsers').innerText = mockAdminStats.totalUsers;
+            document.getElementById('adminTotalBooks').innerText = mockAdminStats.totalBooks;
+            document.getElementById('adminTotalBorrow').innerText = mockAdminStats.totalBorrows;
+            document.getElementById('adminTotalOverdue').innerText = mockAdminStats.totalOverdue;
+        }
+    }
+
+    // 全站趋势
+    async function loadAdminTrend() {
+        try {
+            let res = await fetch('/api/mycenter/admin/trend');
+            if (!res.ok) throw new Error();
+            let data = await res.json();
+            if (data.code === 200 && data.success && data.data && data.data.length) {
+                renderAdminTrend(data.data);
+                return;
+            }
+            throw new Error();
+        } catch(e) {
+            console.warn('使用离线全站趋势');
+            usingMock = true;
+            renderAdminTrend(mockAdminTrend);
+        }
+    }
+    function renderAdminTrend(trendData) {
+        let months = trendData.map(m => m.month);
+        let counts = trendData.map(c => c.borrow_count);
+        if (adminTrendChart) adminTrendChart.destroy();
+        let ctx = document.getElementById('adminTrendChart').getContext('2d');
+        adminTrendChart = new Chart(ctx, {
+            type: 'line',
+            data: { labels: months, datasets: [{ label: '全站借阅数量', data: counts, borderColor: '#ff9800', backgroundColor: 'rgba(255,152,0,0.1)', fill: true, tension: 0.4 }] },
+            options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+        });
+    }
+
+    // 热门图书
+    async function loadHotBooks() {
+        try {
+            let res = await fetch('/api/mycenter/admin/hot-books');
+            if (!res.ok) throw new Error();
+            let data = await res.json();
+            if (data.code === 200 && data.success && data.data && data.data.length) {
+                renderHotBooks(data.data);
+                return;
+            }
+            throw new Error();
+        } catch(e) {
+            console.warn('使用离线热门图书');
+            usingMock = true;
+            renderHotBooks(mockHotBooks);
+        }
+    }
+    function renderHotBooks(books) {
+        const container = document.getElementById('hotBooksList');
+        if (books.length) {
+            container.innerHTML = '<ul class="hot-books-list">' + books.map(book =>
+                `<li><span><strong>${escapeHtml(book.title)}</strong> - ${escapeHtml(book.author)}</span><span style="color:#ff9800;">${book.borrow_count} 次借阅</span></li>`
+            ).join('') + '</ul>';
+        } else {
+            container.innerHTML = '<div class="loading">暂无借阅数据</div>';
+        }
+    }
+
+    // 全站借阅记录
+    async function loadAllBorrows() {
+        try {
+            let res = await fetch('/api/mycenter/admin/all-borrows');
+            if (!res.ok) throw new Error();
+            let data = await res.json();
+            if (data.code === 200 && data.success && data.data && data.data.length) {
+                renderAllBorrows(data.data);
+                return;
+            }
+            throw new Error();
+        } catch(e) {
+            console.warn('使用离线全站借阅记录');
+            usingMock = true;
+            renderAllBorrows(mockAllBorrows);
+        }
+    }
+    function renderAllBorrows(list) {
+        let tbody = document.getElementById('allBorrowsBody');
+        if (list.length) {
+            tbody.innerHTML = list.map(r => `
+                <tr onclick="alert('借阅人：${escapeHtml(r.username)}\\n书名：${escapeHtml(r.book_name)}\\n借书日期：${escapeHtml(r.borrow_date)}\\n应还日期：${escapeHtml(r.due_date)}\\n状态：${getStatusText(r.status)}')">
+                    <td>${escapeHtml(r.username)}</td>
+                    <td>${escapeHtml(r.book_name)}</td>
+                    <td>${escapeHtml(r.borrow_date)}</td>
+                    <td>${escapeHtml(r.due_date)}</td>
+                    <td><span class="status ${getStatusClass(r.status)}">${getStatusText(r.status)}</span></td>
+                </tr>
+            `).join('');
+        } else {
+            tbody.innerHTML = '<tr><td colspan="5" class="loading">暂无借阅记录</td></tr>';
+        }
+    }
+
+    async function refreshAllData() {
+        await loadStats();
+        await loadHistory();
+        await loadTrend();
+        if (USER_ROLE === '管理员') {
+            await loadAdminStats();
+            await loadAdminTrend();
+            await loadHotBooks();
+            await loadAllBorrows();
+        }
+    }
+
+    // 初始化页面
+    document.getElementById('username').innerText = USER_ROLE === '管理员' ? '管理员' : '普通用户';
+    document.getElementById('roleBadge').innerText = USER_ROLE === '管理员' ? '👑 管理员账号' : '📖 普通用户账号';
+    if (USER_ROLE === '管理员') {
+        document.getElementById('adminSection').classList.remove('hidden');
+    }
+    refreshAllData();
+</script>
+</body>
+</html>

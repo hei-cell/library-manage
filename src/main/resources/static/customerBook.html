@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>客户图书查阅</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="common-auth.js"></script>
+    <style>
+        table {
+            border-collapse: collapse;
+            width: 100%;
+        }
+        th, td {
+            border: 1px solid #ccc;
+            padding: 8px;
+            text-align: center;
+        }
+        th {
+            background: #f5f5f5;
+        }
+    </style>
+</head>
+<body>
+<h2>图书阅览</h2>
+<table>
+    <thead>
+    <tr>
+        <th>ID</th>
+        <th>书名</th>
+        <th>作者</th>
+        <th>分类ID</th>
+        <th>库存</th>
+        <th>图书简介</th>
+        <th>上架时间</th>
+    </tr>
+    </thead>
+    <tbody id="bookList">
+    </tbody>
+</table>
+
+<script>
+    window.onload = function(){
+        fetch("/api/book/listAll")
+        .then(res=>res.json())
+        .then(books=>{
+            const tbody = document.getElementById("bookList");
+            books.forEach(book=>{
+                let tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td>${book.id}</td>
+                    <td>${book.title}</td>
+                    <td>${book.author||""}</td>
+                    <td>${book.categoryId||""}</td>
+                    <td>${book.stock||0}</td>
+                    <td>${book.description||""}</td>
+                    <td>${book.createTime||""}</td>
+                `;
+                tbody.appendChild(tr);
+            })
+        })
+        .catch(err=>{
+            alert("图书数据加载失败");
+            console.log(err);
+        })
+    }
+</script>
+</body>
+</html>

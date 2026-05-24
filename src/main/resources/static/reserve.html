@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>图书预约管理系统</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="common-auth.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 900px; margin: 0 auto; background: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h2 { color: #2c3e50; border-bottom: 2px solid #e67e22; padding-bottom: 10px; }
+        .form-group { margin-bottom: 20px; display: flex; gap: 15px; align-items: center; }
+        label { font-weight: bold; min-width: 80px; }
+        input { padding: 10px; border: 1px solid #ddd; border-radius: 4px; flex: 1; font-size: 14px; }
+        button { background-color: #e67e22; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; font-size: 14px; font-weight: bold; transition: background 0.3s; }
+        button:hover { background-color: #d35400; }
+        table { width: 100%; border-collapse: collapse; margin-top: 25px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
+        th { background-color: #f8f9fa; color: #2c3e50; }
+        tr:hover { background-color: #f1f2f6; }
+        .status-badge { padding: 4px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; background-color: #e8f4f8; color: #2980b9; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🛎️ 热门图书预约排队</h2>
+
+    <div class="form-group">
+        <label>读者用户ID:</label>
+        <input type="number" id="userId" placeholder="请输入你的用户ID(例如: 1)">
+        <label>图书ID:</label>
+        <input type="number" id="bookId" placeholder="请输入想要预约的图书ID(例如: 205)">
+        <button onclick="submitReserve()">提交预约申请</button>
+    </div>
+
+    <div class="form-group" style="margin-top: 30px;">
+        <label>查询用户ID:</label>
+        <input type="number" id="queryUserId" placeholder="输入用户ID查看其预约排队情况">
+        <button onclick="loadReserveList()" style="background-color: #9b59b6;">查询我的预约</button>
+    </div>
+
+    <h2>📋 我的预约队列</h2>
+    <table>
+        <thead>
+        <tr>
+            <th>预约单号</th>
+            <th>读者ID</th>
+            <th>图书ID</th>
+            <th>申请时间</th>
+            <th>取书截止时间</th>
+            <th>当前队列状态</th>
+        </tr>
+        </thead>
+        <tbody id="reserveTableBody">
+        <tr>
+            <td colspan="6" style="text-align: center; color: #999;">暂无数据，请在上方输入用户ID并点击查询</td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+
+<script>
+    function submitReserve() {
+        const userId = document.getElementById('userId').value;
+        const bookId = document.getElementById('bookId').value;
+        if(!userId || !bookId) { alert('请把用户IDand图书ID填写完整！'); return; }
+
+        fetch(`/api/borrow-sys/reserve?userId=${userId}&bookId=${bookId}`, { method: 'POST' })
+            .then(res => res.text())
+            .then(message => {
+                alert(message);
+                document.getElementById('queryUserId').value = userId;
+                loadReserveList();
+            });
+    }
+
+    function loadReserveList() {
+        const userId = document.getElementById('queryUserId').value;
+        if(!userId) { alert('请输入要查询的用户ID！'); return; }
+
+        fetch(`/api/borrow-sys/reserve-list?userId=${userId}`)
+            .then(res => res.json())
+            .then(data => {
+                const tbody = document.getElementById('reserveTableBody');
+                tbody.innerHTML = '';
+
+                if(data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #999;">该用户当前没有预约任何图书</td></tr>';
+                    return;
+                }
+
+                data.forEach(item => {
+                    const row = `<tr>
+                        <td>${item.id}</td>
+                        <td>${item.userId}</td>
+                        <td>${item.bookId}</td>
+                        <td>${item.reserveTime ? new Date(item.reserveTime).toLocaleString() : '-'}</td>
+                        <td>${item.expireTime ? new Date(item.expireTime).toLocaleDateString() : '-'}</td>
+                        <td><span class="status-badge">${item.status}</span></td>
+                    </tr>`;
+                    tbody.innerHTML += row;
+                });
+            });
+    }
+</script>
+</body>
+</html>

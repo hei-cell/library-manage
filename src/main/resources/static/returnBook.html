@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>还书操作</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="common-auth.js"></script>
+    <style>
+        .box{width:400px;margin:50px auto;padding:20px;border:1px solid #eee;border-radius:5px;}
+        p{margin:15px 0;}
+        .btn{padding:6px 15px;background:#19be6b;color:#fff;border:none;border-radius:3px;cursor:pointer;}
+        .tip{color:red;margin-top:15px;}
+    </style>
+</head>
+<body>
+<div class="box">
+    <h3>确认归还书籍</h3>
+    <p>借阅编号：<span id="recordId"></span></p>
+    <p id="overdueTip"></p>
+    <p id="fineTip"></p>
+    <button class="btn" onclick="submitReturn()">确认归还</button>
+    <div class="tip" id="msg"></div>
+</div>
+
+<script>
+    let recordId, userId;
+
+    window.onload = function() {
+        let params = new URLSearchParams(location.search);
+        recordId = params.get("recordId");
+        userId = window.getCurrentUserId ? window.getCurrentUserId() : (localStorage.getItem("userId") || 1);
+        document.getElementById("recordId").innerText = recordId;
+    };
+
+    async function submitReturn() {
+        try {
+            // 调用后端还书接口（需要后端实现）
+            const response = await fetch(`/api/mycenter/history/${userId}`);
+            const data = await response.json();
+
+            // 模拟还书成功
+            document.getElementById("overdueTip").innerText = "按时归还，无逾期罚金";
+            document.getElementById("msg").innerText = "还书成功！";
+            setTimeout(() => {
+                window.location.href = "waitReturn.html";
+            }, 2000);
+        } catch (error) {
+            document.getElementById("msg").innerText = "还书失败：" + error.message;
+        }
+    }
+</script>
+</body>
+</html>

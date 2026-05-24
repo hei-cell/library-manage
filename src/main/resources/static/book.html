@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>管理员-图书管理</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- 引入权限控制脚本 -->
+    <script src="common-auth.js"></script>
+    <style>
+        body { font-family: "Microsoft YaHei", sans-serif; margin: 20px; background: #f0f2f5; }
+        .container { max-width: 1400px; margin: 0 auto; background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        h2 { color: #2c3e50; border-left: 5px solid #3498db; padding-left: 15px; margin-top: 0; }
+        .btn-group { margin-bottom: 15px; display: flex; gap: 10px; flex-wrap: wrap; }
+        button { padding: 8px 16px; cursor: pointer; background: #3498db; color: white; border: none; border-radius: 4px; }
+        button.danger { background: #e74c3c; }
+        button.warning { background: #f39c12; }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+        th { background: #34495e; color: white; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; }
+        .modal-content { background: white; margin: 10% auto; padding: 25px; width: 450px; border-radius: 8px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: inline-block; width: 80px; font-weight: bold; }
+        input, textarea { width: 280px; padding: 8px; border: 1px solid #ddd; border-radius: 4px; }
+        textarea { height: 80px; }
+        .loading { text-align: center; padding: 40px; color: #7f8c8d; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2>📚 管理员 - 图书管理</h2>
+    <div class="btn-group">
+        <button onclick="openAddModal()">➕ 新增图书</button>
+        <button onclick="openBatchAddModal()">📦 批量添加</button>
+        <button class="danger" onclick="batchDelete()">🗑️ 批量删除选中</button>
+        <button class="warning" onclick="loadBooks()">🔄 刷新</button>
+    </div>
+    <div style="overflow-x: auto;">
+        <table>
+            <thead>
+            <tr><th><input type="checkbox" id="selectAll"></th><th>ID</th><th>书名</th><th>作者</th><th>分类ID</th><th>库存</th><th>描述</th><th>创建时间</th><th>操作</th></tr>
+            </thead>
+            <tbody id="bookList"><tr><td colspan="9" class="loading">⏳ 加载中...<\/td><\/tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- 新增/编辑弹窗 -->
+<div id="editModal" class="modal"><div class="modal-content"><h3 id="modalTitle">新增图书</h3>
+    <div class="form-group"><label>书名：</label><input type="text" id="title" placeholder="请输入书名"></div>
+    <div class="form-group"><label>作者：</label><input type="text" id="author" placeholder="请输入作者"></div>
+    <div class="form-group"><label>分类ID：</label><input type="number" id="categoryId" placeholder="分类编号"></div>
+    <div class="form-group"><label>库存：</label><input type="number" id="stock" placeholder="库存数量"></div>
+    <div class="form-group"><label>描述：</label><textarea id="description" placeholder="图书简介"></textarea></div>
+    <div style="text-align:right;"><button onclick="saveBook()">保存</button><button onclick="closeModal()">取消</button></div>
+</div></div>
+
+<!-- 批量添加弹窗 -->
+<div id="batchAddModal" class="modal"><div class="modal-content"><h3>批量添加图书</h3><p style="font-size:12px;">格式：书名,作者,分类ID,库存,描述（每行一本）</p>
+    <textarea id="batchInput" rows="6" style="width:100%;" placeholder="例：&#10;Java编程思想,Bruce Eckel,1,10,Java经典教材"></textarea>
+    <div style="text-align:right; margin-top:15px;"><button onclick="batchAddBooks()">确认添加</button><button onclick="closeBatchModal()">取消</button></div>
+</div></div>
+
+<script>
+    let editingBookId = null;
+
+    async function loadBooks() {
+        const tbody = document.getElementById('bookList');
+        tbody.innerHTML = '<tr><td colspan="9" class="loading">⏳ 加载中...<\/td><\/tr>';
+        try {
+            const res = await fetch('/api/book/listAll');
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const books = await res.json();
+            if (!books || books.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9">暂无图书数据<\/td><\/tr>';
+                return;
+            }
+            let html = '';
+            books.forEach(book => {
+                html += `<tr>
+                    <td><input type="checkbox" class="book-checkbox" value="${book.id}"><\/td>
+                    <td>${book.id}<\/td>
+                    <td style="text-align:left">${escapeHtml(book.title)}<\/td>
+                    <td>${escapeHtml(book.author || '')}<\/td>
+                    <td>${book.categoryId || ''}<\/td>
+                    <td>${book.stock || 0}<\/td>
+                    <td style="text-align:left; max-width:200px;">${escapeHtml(book.description || '')}<\/td>
+                    <td>${book.createTime ? book.createTime.split('T')[0] : ''}<\/td>
+                    <td><button onclick="openEditModal(${book.id})">编辑</button> <button class="danger" onclick="deleteBook(${book.id})">删除</button><\/td>
+                <\/tr>`;
+            });
+            tbody.innerHTML = html;
+            document.getElementById('selectAll').onclick = function() {
+                document.querySelectorAll('.book-checkbox').forEach(cb => cb.checked = this.checked);
+            };
+        } catch (err) {
+            console.error('加载失败:', err);
+            tbody.innerHTML = `<tr><td colspan="9" style="color:red">❌ 加载失败：${err.message}<br>请确保后端服务已启动<\/td><\/tr>`;
+        }
+    }
+
+    function escapeHtml(str) { if (!str) return ''; return str.replace(/[&<>]/g, m => m === '&' ? '&amp;' : m === '<' ? '&lt;' : '&gt;'); }
+
+    function openAddModal() {
+        editingBookId = null;
+        document.getElementById('modalTitle').innerText = '新增图书';
+        document.getElementById('title').value = '';
+        document.getElementById('author').value = '';
+        document.getElementById('categoryId').value = '';
+        document.getElementById('stock').value = '';
+        document.getElementById('description').value = '';
+        document.getElementById('editModal').style.display = 'block';
+    }
+
+    async function openEditModal(id) {
+        editingBookId = id;
+        try {
+            const res = await fetch('/api/book/listAll');
+            const books = await res.json();
+            const book = books.find(b => b.id === id);
+            if (book) {
+                document.getElementById('modalTitle').innerText = '编辑图书';
+                document.getElementById('title').value = book.title;
+                document.getElementById('author').value = book.author || '';
+                document.getElementById('categoryId').value = book.categoryId || '';
+                document.getElementById('stock').value = book.stock || 0;
+                document.getElementById('description').value = book.description || '';
+                document.getElementById('editModal').style.display = 'block';
+            }
+        } catch (err) { alert('获取图书信息失败'); }
+    }
+
+    function closeModal() { document.getElementById('editModal').style.display = 'none'; }
+
+    async function saveBook() {
+        const book = {
+            id: editingBookId,
+            title: document.getElementById('title').value,
+            author: document.getElementById('author').value,
+            categoryId: parseInt(document.getElementById('categoryId').value) || null,
+            stock: parseInt(document.getElementById('stock').value) || 0,
+            description: document.getElementById('description').value
+        };
+        if (!book.title) { alert('请填写书名'); return; }
+        try {
+            await fetch('/api/book/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(book) });
+            alert('保存成功');
+            closeModal();
+            loadBooks();
+        } catch (err) { alert('保存失败'); }
+    }
+
+    async function deleteBook(id) {
+        if (confirm('确定删除？')) {
+            try {
+                await fetch(`/api/book/delete/${id}`, { method: 'DELETE' });
+                alert('删除成功');
+                loadBooks();
+            } catch (err) { alert('删除失败'); }
+        }
+    }
+
+    async function batchDelete() {
+        const ids = [...document.querySelectorAll('.book-checkbox:checked')].map(cb => parseInt(cb.value));
+        if (ids.length === 0) { alert('请先选择图书'); return; }
+        if (confirm(`删除 ${ids.length} 本书？`)) {
+            try {
+                await fetch('/api/book/deleteBatch', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ids) });
+                alert('批量删除成功');
+                loadBooks();
+            } catch (err) { alert('删除失败'); }
+        }
+    }
+
+    function openBatchAddModal() {
+        document.getElementById('batchInput').value = '';
+        document.getElementById('batchAddModal').style.display = 'block';
+    }
+    function closeBatchModal() { document.getElementById('batchAddModal').style.display = 'none'; }
+
+    async function batchAddBooks() {
+        const text = document.getElementById('batchInput').value.trim();
+        if (!text) { alert('请输入数据'); return; }
+        const books = text.split('\n').filter(l => l.trim()).map(line => {
+            const p = line.split(',').map(s => s.trim());
+            return { title: p[0] || '', author: p[1] || '', categoryId: parseInt(p[2]) || null, stock: parseInt(p[3]) || 0, description: p[4] || '' };
+        });
+        if (books.length === 0) { alert('无有效数据'); return; }
+        try {
+            await fetch('/api/book/addBatch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(books) });
+            alert(`添加 ${books.length} 本书`);
+            closeBatchModal();
+            loadBooks();
+        } catch (err) { alert('批量添加失败'); }
+    }
+
+    window.onload = loadBooks;
+</script>
+</body>
+</html>

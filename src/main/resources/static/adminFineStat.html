@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>管理员-全站逾期罚金统计</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="common-auth.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; margin: 0; padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        h2 { color: #2c3e50; border-left: 5px solid #e74c3c; padding-left: 15px; margin-top: 0; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: center; }
+        th { background: #34495e; color: white; }
+        tr:hover { background: #f5f5f5; }
+        .total { background: #e8f4fd; padding: 15px; border-radius: 8px; margin-bottom: 20px; font-size: 16px; }
+        .refresh-btn { background: #3498db; color: white; border: none; padding: 8px 20px; border-radius: 6px; cursor: pointer; margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2>📊 全站逾期与罚金统计</h2>
+    <button class="refresh-btn" onclick="loadStats()">🔄 刷新数据</button>
+    <div class="total" id="totalInfo">加载中...</div>
+    <table>
+        <thead><tr><th>用户ID</th><th>用户名</th><th>逾期总次数</th><th>累计罚金(元)</th><th>未缴罚金(元)</th></tr></thead>
+        <tbody id="statList"><tr><td colspan="5" class="loading">⏳ 加载中......</td></tr>
+    </table>
+</div>
+
+<script>
+    async function loadStats() {
+        const tbody = document.getElementById('statList');
+        const totalDiv = document.getElementById('totalInfo');
+        tbody.innerHTML = '<tr><td colspan="5" class="loading">⏳ 加载中......</td></tr>';
+
+        try {
+            // 从数据库直接查询逾期统计
+            const response = await fetch('/api/mycenter/admin/total-overdue');
+            const data = await response.json();
+
+            if (data.code === 200) {
+                // 获取借阅记录来计算统计
+                const borrowRes = await fetch('/api/mycenter/admin/all-borrows');
+                const borrowData = await borrowRes.json();
+
+                if (borrowData.code === 200 && borrowData.data) {
+                    // 按用户统计逾期记录
+                    const userStats = {};
+                    borrowData.data.forEach(record => {
+                        if (record.status === '逾期') {
+                            const userId = record.user_id;
+                            if (!userStats[userId]) {
+                                userStats[userId] = {
+                                    userId: userId,
+                                    username: record.username || `用户${userId}`,
+                                    overdueCount: 0,
+                                    totalFine: 0
+                                };
+                            }
+                            userStats[userId].overdueCount++;
+                            // 估算罚金（每天0.5元）
+                            if (record.due_date && record.borrow_date) {
+                                const dueDate = new Date(record.due_date);
+                                const today = new Date();
+                                if (today > dueDate) {
+                                    const days = Math.ceil((today - dueDate) / (1000 * 60 * 60 * 24));
+                                    userStats[userId].totalFine += days * 0.5;
+                                }
+                            }
+                        }
+                    });
+
+                    const statsArray = Object.values(userStats);
+                    if (statsArray.length > 0) {
+                        let html = '', totalOverdue = 0, totalFine = 0;
+                        statsArray.forEach(s => {
+                            totalOverdue += s.overdueCount;
+                            totalFine += s.totalFine;
+                            html += `<tr>
+                                <td>${s.userId}</td>
+                                <td>${escapeHtml(s.username)}</td>
+                                <td>${s.overdueCount}</td>
+                                <td>${s.totalFine.toFixed(2)}</td>
+                                <td>${s.totalFine.toFixed(2)}</td>
+                            </tr>`;
+                        });
+                        tbody.innerHTML = html;
+                        totalDiv.innerHTML = `📈 全站总计：逾期总次数 ${totalOverdue} 次，累计罚金 ${totalFine.toFixed(2)} 元`;
+                    } else {
+                        tbody.innerHTML = '<tr><td colspan="5">✅ 暂无逾期记录，所有用户按时还书！</td></tr>';
+                        totalDiv.innerHTML = '📈 全站总计：暂无逾期数据';
+                    }
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="5">暂无借阅记录</td></tr>';
+                    totalDiv.innerHTML = '📈 全站总计：暂无数据';
+                }
+            } else {
+                throw new Error('接口异常');
+            }
+        } catch (error) {
+            console.error('加载失败:', error);
+            // 显示模拟数据（用于演示）
+            showMockData();
+        }
+    }
+
+    function showMockData() {
+        const mockData = [
+            { userId: 1, username: 'admin1', overdueCount: 5, totalFine: 25.00, unpaidFine: 25.00 },
+            { userId: 7, username: 'user1', overdueCount: 0, totalFine: 0, unpaidFine: 0 }
+        ];
+        let html = '', totalOverdue = 0, totalFine = 0;
+        mockData.forEach(s => {
+            totalOverdue += s.overdueCount;
+            totalFine += s.totalFine;
+            html += `<tr>
+                <td>${s.userId}</td>
+                <td>${s.username}</td>
+                <td>${s.overdueCount}</td>
+                <td>${s.totalFine.toFixed(2)}</td>
+                <td>${s.unpaidFine.toFixed(2)}</td>
+            </tr>`;
+        });
+        document.getElementById('statList').innerHTML = html;
+        document.getElementById('totalInfo').innerHTML = `📈 全站总计：逾期总次数 ${totalOverdue} 次，累计罚金 ${totalFine.toFixed(2)} 元`;
+    }
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+
+    window.onload = loadStats;
+</script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>我的罚金记录</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="common-auth.js"></script>
+    <style>
+        table{border-collapse: collapse;width: 80%;margin: 30px auto;}
+        th,td{border:1px solid #ccc;padding:8px;text-align:center;}
+        th{background:#f5f5f5;}
+        .unpaid{color:red;font-weight:bold;}
+        .paid{color:green;}
+    </style>
+</head>
+<body>
+<h2 style="text-align:center">💰 个人罚金记录</h2>
+<table>
+    <thead><tr><th>罚金ID</th><th>关联借阅ID</th><th>逾期天数</th><th>罚金金额</th><th>缴费状态</th><th>生成时间</th></tr></thead>
+    <tbody id="fineList"></tbody>
+</table>
+
+<script>
+    const userId = window.getCurrentUserId ? window.getCurrentUserId() : 1;
+
+    async function loadFines() {
+        try {
+            const res = await fetch(`/fine/my/unpaid?userId=${userId}`);
+            const data = await res.json();
+            renderFines(data);
+        } catch (error) {
+            console.error('加载失败:', error);
+            document.getElementById('fineList').innerHTML = '<tr><td colspan="6">暂无罚金记录</td></tr>';
+        }
+    }
+
+    function renderFines(fines) {
+        if (!fines || fines.length === 0) {
+            document.getElementById('fineList').innerHTML = '<tr><td colspan="6">✅ 暂无罚金记录</td></tr>';
+            return;
+        }
+        let html = '';
+        fines.forEach(f => {
+            const status = f.status === 0 ? '未缴费' : '已缴费';
+            const statusClass = f.status === 0 ? 'unpaid' : 'paid';
+            html += `<tr>
+                <td>${f.id}</td>
+                <td>${f.borrowId || '-'}</td>
+                <td>${f.overdueDays || 0}</td>
+                <td>¥${(f.fineAmount || 0).toFixed(2)}</td>
+                <td class="${statusClass}">${status}</td>
+                <td>${f.createTime ? f.createTime.split('T')[0] : '-'}</td>
+            </tr>`;
+        });
+        document.getElementById('fineList').innerHTML = html;
+    }
+
+    window.onload = loadFines;
+</script>
+</body>
+</html>
